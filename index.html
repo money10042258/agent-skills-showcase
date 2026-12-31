@@ -1,0 +1,120 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>agent-skills 展示站 — addyosmani/agent-skills</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC",sans-serif;background:#0f1220;color:#e8eaf6;line-height:1.6}
+a{color:#8ab4ff}.banner{background:#fff3cd;color:#664d03;padding:14px 20px;font-weight:600}
+header{padding:28px 20px;background:linear-gradient(135deg,#1a237e,#4a148c)}h1{margin:0;font-size:32px}.sub{opacity:.9}
+main{max-width:1100px;margin:auto;padding:20px}.card{background:#1a1e33;border:1px solid #333a5e;border-radius:14px;padding:18px;margin:16px 0}
+input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#0d1020;color:#fff;margin:6px 0}
+button{background:#5c6bc0;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;margin:4px}button:hover{background:#7986cb}
+button.alt{background:#26304f}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.skill{background:#12162b;border:1px solid #333a5e;border-radius:12px;padding:14px}.skill b{color:#b3c6ff}.tag{display:inline-block;background:#283593;padding:2px 8px;border-radius:20px;font-size:12px;margin:2px}
+pre{background:#05070f;padding:14px;border-radius:10px;overflow:auto;white-space:pre-wrap}.phase{display:flex;gap:6px;flex-wrap:wrap}.phase span{background:#283593;padding:8px 12px;border-radius:8px}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #333;padding:8px;text-align:left;vertical-align:top}
+.ok{color:#81c784}.mock{color:#ffb74d}.sub2{color:#64b5f6}.blocked{color:#e57373}.small{font-size:13px;opacity:.85}
+label{display:block;margin:6px 0}
+</style></head><body>
+<div class="banner">⚠️ 誠實標示：這是 Muse 依原版 README 重現的學習展示站，不是原作者官方站，也不是 BB 本人作品。技能搜尋／組裝／生命週期模擬在本頁真運作；真正的 SKILL.md 全文、Claude Code plugin 執行、子代理 fan-out 無法在單檔網頁執行，標為 mock／blocked。原專案：<a href="https://github.com/addyosmani/agent-skills">github.com/addyosmani/agent-skills</a>（任務給定 127,371 星，MIT）</div>
+<header><h1>Agent Skills</h1><p class="sub">Production-grade engineering skills for AI coding agents — 把資深工程師的工作流程寫成 SKILL.md，讓 AI 照步驟做、照驗證門檻停。</p>
+<div class="phase"><span>DEFINE 定義 /spec</span>→<span>PLAN 規劃 /plan</span>→<span>BUILD 建置 /build</span>→<span>VERIFY 驗證 /test</span>→<span>REVIEW 審查 /review</span>→<span>SHIP 上線 /ship</span></div></header>
+<main>
+<section class="card"><h2>三層架構（原版核心設計）</h2>
+<div class="grid"><div class="skill"><b>Skill 技能</b><p><code>skills/&lt;name&gt;/SKILL.md</code><br>結構化流程＋步驟＋退出條件。回答「怎麼做（how）」。</p></div>
+<div class="skill"><b>Persona 角色</b><p><code>agents/&lt;name&gt;.md</code><br>單一專家角色當 system prompt，產出固定格式報告。回答「誰來做（who）」。鐵律：persona 不呼叫 persona。</p></div>
+<div class="skill"><b>Command 指令</b><p><code>.claude/commands/&lt;name&gt;.md</code><br>使用者打的 slash command，負責組裝技能＋角色。組裝只發生在 command 或使用者手上。</p></div></div></section>
+
+<section class="card"><h2>① 技能搜尋（26 技能真搜尋／篩選）</h2>
+<input id="q" placeholder="搜尋：例如 security、測試、API、效能…" oninput="render()">
+<select id="phase" onchange="render()"><option value="">全部階段</option><option>Meta</option><option>Define</option><option>Plan</option><option>Build</option><option>Verify</option><option>Review</option><option>Ship</option></select>
+<p id="count" class="small"></p><div id="grid" class="grid"></div></section>
+
+<section class="card"><h2>② 安裝組裝器（勾選技能 → 產生安裝指令）</h2>
+<p class="small">在上方卡片按「加入組裝」，或一鍵全選。這裡真組裝指令字串並估 token；不會真的安裝。</p>
+<button onclick="selectAll()">全選 26</button><button class="alt" onclick="sel.clear();render();assemble()">清空</button>
+<select id="target" onchange="assemble()"><option value="npx">npx skills（通用）</option><option value="claude">Claude Code plugin</option><option value="cursor">Cursor rules</option><option value="copilot">GitHub Copilot</option><option value="clone">git clone 手動複製</option></select>
+<pre id="installOut"></pre><button onclick="copyOut()">複製指令</button> <span id="copyMsg"></span></section>
+
+<section class="card"><h2>③ 生命週期範例模擬（/spec → /ship）</h2>
+<label>你的想法<input id="idea" value="做一個能搜尋國考題庫的網站"></label>
+<button onclick="runPipeline()">依序跑 6 階段模擬</button>
+<div id="pipe"></div></section>
+
+<section class="card"><h2>④ /ship 三角色並行審查模擬（fan-out）</h2>
+<p class="small">原版 /ship 同時派 code-reviewer＋security-auditor＋test-engineer，再合成 go/no-go。勾選你專案的現況，本頁真計算判定。</p>
+<label><input type="checkbox" class="gate" value="20" style="width:auto"> 測試全綠、覆蓋關鍵路徑（test-engineer）</label>
+<label><input type="checkbox" class="gate" value="20" style="width:auto"> 無已知高風險漏洞、輸入已驗證（security-auditor）</label>
+<label><input type="checkbox" class="gate" value="20" style="width:auto"> 五軸 review 通過：正確／可讀／架構／安全／效能（code-reviewer）</label>
+<label><input type="checkbox" class="gate" value="20" style="width:auto"> 有 rollback 回滾計畫與 feature flag</label>
+<label><input type="checkbox" class="gate" value="20" style="width:auto"> 監控／log／告警已就緒</label>
+<button onclick="ship()">合成 go / no-go</button><pre id="shipOut">尚未判定</pre></section>
+
+<section class="card"><h2>10 個 Slash Commands</h2><div id="cmds"></div></section>
+<section class="card"><h2>Reviewer Personas（角色）</h2><div id="personas" class="grid"></div>
+<p class="small">註：搜尋證據顯示 5 personas／7 checklists；本頁詳列查證到的 4 個角色，第 5 個與 checklist 全文列子集，不杜撰名稱。</p></section>
+
+<section class="card"><h2>覆蓋對照表（編號盤點）</h2><table><tr><th>#</th><th>原版項目</th><th>狀態</th></tr><tbody id="cov"></tbody></table></section>
+</main>
+<script>
+const SKILLS=[
+["using-agent-skills","Meta","發現並呼叫正確技能的 meta-skill，開新會話先用它對照任務","discover invoke meta 路由"],
+["interview-me","Define","一次問一題訪談，直到約 95% 確定你要什麼","interview 訪談 需求"],
+["idea-refine","Define","發散→收斂思考，把模糊想法變具體提案","idea refine 想法"],
+["spec-driven-development","Define","先寫 PRD：目標、指令、結構、風格、測試、邊界，再寫 code","spec PRD 規格"],
+["constraint-driven-development","Define","訪談品質門檻並寫入 CONSTRAINTS.md","constraint 品質門檻"],
+["planning-and-task-breakdown","Plan","把規格拆成小而可驗證、附驗收條件與依賴順序的任務","plan task 拆解"],
+["context-engineering","Build","在對的時間餵對的資訊：rules 檔、context packing、MCP","context 上下文"],
+["source-driven-development","Build","以官方文件／原始碼為準開發，不憑記憶猜 API","source docs 文件"],
+["incremental-implementation","Build","薄垂直切片：實作→測試→驗證→commit，feature flag、好回滾","incremental 切片"],
+["frontend-ui-engineering","Build","元件架構、設計系統、狀態管理、響應式、WCAG 無障礙","frontend UI 前端"],
+["api-and-interface-design","Build","合約優先、Hyrum's Law、One-Version Rule、錯誤語意、邊界驗證","api interface 介面"],
+["observability-and-instrumentation","Build","log、metrics、tracing 埋點，讓系統可觀測","observability 監控"],
+["doubt-driven-development","Build","對每個非平凡決策先質疑、找反證再定案","doubt 質疑"],
+["test-driven-development","Verify","紅→綠→重構 TDD；修 bug 先寫失敗重現（Prove-It）","tdd test 測試"],
+["browser-testing-with-devtools","Verify","用 Chrome DevTools MCP 在真瀏覽器測 DOM/console/network/效能","browser devtools 瀏覽器"],
+["debugging-and-error-recovery","Verify","系統化除錯：重現→定位→修復→防再犯","debug 除錯"],
+["code-review-and-quality","Review","五軸審查：正確、可讀、架構、安全、效能","review 審查"],
+["code-simplification","Review","在不改行為下簡化程式，清楚勝過聰明","simplify 簡化 重構"],
+["accessibility-engineering","Review","WCAG 2.2 AA 稽核與修復：axe/pa11y、螢幕閱讀器、對比","a11y accessibility 無障礙"],
+["security-and-hardening","Review","防漏洞強化：輸入驗證、OWASP、威脅建模","security 安全"],
+["performance-optimization","Review","量測優先的效能優化、Core Web Vitals","performance 效能 webperf"],
+["git-workflow-and-versioning","Ship","小步 commit、分支與版本管理，可回退","git 版本"],
+["ci-cd-and-automation","Ship","CI/CD 管線、品質門檻、部署策略自動化","ci cd 部署"],
+["documentation-and-adrs","Ship","文件與架構決策紀錄 ADR","docs adr 文件"],
+["deprecation-and-migration","Ship","淘汰舊功能與遷移策略","deprecation migration 遷移"],
+["shipping-and-launch","Ship","上線檢查表、漸進發布、回滾程序、監控設定","ship launch 上線"]];
+const CMDS=[["/spec","寫程式前先寫規格","Spec before code"],["/plan","拆成小任務＋驗收條件","Small, atomic tasks"],["/build","一次做一片、test-first、commit 後停（/build auto 一次跑完整規格）","One slice at a time"],["/test","證明它能動","Tests are proof"],["/constraints","訪談品質門檻寫 CONSTRAINTS.md","Quality bar"],["/agent-skills:review","五軸 code review（避開 Claude 內建 /review）","Improve code health"],["/webperf","稽核網頁效能","Measure before optimize"],["/a11y","無障礙稽核","WCAG"],["/code-simplify","簡化程式","Clarity over cleverness"],["/ship","上線 go/no-go，三角色並行","Faster is safer"]];
+const PERSONAS=[["code-reviewer","Senior Staff Engineer","五軸 review 報告"],["security-auditor","Security Engineer","OWASP 式漏洞稽核"],["test-engineer","QA Engineer","覆蓋分析＋Prove-It 模式"],["web-performance-auditor","Web Performance Engineer","Core Web Vitals Quick/Deep 稽核，經 /webperf 執行"]];
+const COV=[["26 個 SKILL.md 技能清單與階段分類","已做","搜尋/篩選/組裝真運作；每技能一句白話用途"],["10 個 slash commands","已做","全列＋關鍵原則；執行為模擬"],["三層架構 skill/persona/command＋persona 不互呼叫","已做","說明卡呈現"],["安裝：npx skills / plugin marketplace / clone / Cursor / Copilot","已做","組裝器真產生指令字串"],["生命週期 spec→plan→build→test→review→ship","mock","本頁範例模擬，非真 agent 執行"],["/ship 三角色 fan-out 合成 go/no-go","mock","勾選真計算，角色報告為模擬"],["5 personas / 7 reference checklists","子集","詳列查證到 4 personas，checklist 全文未收"],["每技能 SKILL.md 全文（步驟/驗證門/反合理化表）","blocked","單檔展示不收全文，請看原 repo"],["Claude Code/Codex 真實載入技能並執行","blocked","需真 agent 環境，網頁無法執行"],["browser-testing 需 chrome-devtools MCP","blocked","需 MCP server 設定"]];
+let sel=new Set(["spec-driven-development","test-driven-development","code-review-and-quality"]);
+function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function render(){const q=document.getElementById('q').value.toLowerCase(),p=document.getElementById('phase').value;
+ const list=SKILLS.filter(s=>(!p||s[1]===p)&&(!q||(s[0]+s[2]+s[3]).toLowerCase().includes(q)));
+ document.getElementById('count').textContent="顯示 "+list.length+" / 26 技能；已選組裝 "+sel.size+" 個";
+ document.getElementById('grid').innerHTML=list.map(s=>`<div class="skill"><span class="tag">${s[1]}</span><br><b>${s[0]}</b><p>${s[2]}</p><button class="${sel.has(s[0])?'':'alt'}" onclick="toggle('${s[0]}')">${sel.has(s[0])?'✓ 已加入':'加入組裝'}</button></div>`).join('')||'<p>無符合技能，換關鍵字試試。</p>';}
+function toggle(n){sel.has(n)?sel.delete(n):sel.add(n);render();assemble()}
+function selectAll(){SKILLS.forEach(s=>sel.add(s[0]));render();assemble()}
+function assemble(){const t=document.getElementById('target').value,a=[...sel];let out='';
+ if(!a.length)out='尚未選技能。';
+ else if(t==='npx')out='# 先看清單（不安裝）\nnpx skills add addyosmani/agent-skills --list\n\n# 安裝選取的 '+a.length+' 個技能\n'+a.map(s=>'npx skills add addyosmani/agent-skills --skill '+s).join('\n')+'\n\n# 或一次全裝\nnpx skills add addyosmani/agent-skills';
+ else if(t==='claude')out='/plugin marketplace add addyosmani/agent-skills\n/plugin install agent-skills@addy-agent-skills\n# 之後可用 /spec /plan /build /test /ship 等指令\n# 本次組裝意圖技能：'+a.join(', ');
+ else if(t==='cursor')out='git clone https://github.com/addyosmani/agent-skills.git\n# 複製選取技能到 .cursor/rules/：\n'+a.map(s=>'cp agent-skills/skills/'+s+'/SKILL.md .cursor/rules/'+s+'.md').join('\n');
+ else if(t==='copilot')out='# Copilot 無 slash commands，改以技能名稱呼叫\n# 把 agents/ 角色定義當 Copilot personas\n# 把選取技能內容併入 .github/copilot-instructions.md：\n'+a.map(s=>'- skills/'+s+'/SKILL.md').join('\n');
+ else out='git clone https://github.com/addyosmani/agent-skills.git\n# 複製 skills/ 目錄進專案，指向 harness 讀 SKILL.md\n'+a.map(s=>'cp -r agent-skills/skills/'+s+' your-project/skills/').join('\n');
+ out+='\n\n# 粗估 always-on token：約 '+(a.length*90)+' tokens（每技能描述約 90，僅估算）';
+ document.getElementById('installOut').textContent=out;}
+function copyOut(){navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('installOut').textContent);document.getElementById('copyMsg').textContent='已複製（若瀏覽器允許）';}
+function runPipeline(){const idea=esc(document.getElementById('idea').value||'未命名想法');
+ const steps=[["/spec Define","spec-driven-development","產出 SPEC.md：目標「"+idea+"」、指令、結構、測試、邊界。Gate：規格未定不寫 code。"],
+ ["/plan Plan","planning-and-task-breakdown","拆成 5 個小任務，每個附驗收條件與依賴順序，寫入 tasks/plan.md。"],
+ ["/build Build","incremental-implementation + TDD","一次一片：RED 寫失敗測試→GREEN 實作→重構→commit，停下來等確認。"],
+ ["/test Verify","test-driven-development","跑測試證明能動；bug 用 Prove-It 先重現再修。"],
+ ["/review Review","code-review-and-quality","五軸審查：正確/可讀/架構/安全/效能，問題分級。"],
+ ["/ship Ship","shipping-and-launch","三角色並行 fan-out 合成 go/no-go，附漸進發布與回滾計畫。"]];
+ document.getElementById('pipe').innerHTML=steps.map((s,i)=>`<div class="skill" style="margin:8px 0"><b>步驟 ${i+1} ${s[0]}</b> <span class="tag">${s[1]}</span><p>${s[2]}</p></div>`).join('')+'<p class="small">以上為模擬產出示意，非真 agent 執行結果。</p>';}
+function ship(){let score=0;document.querySelectorAll('.gate').forEach(c=>{if(c.checked)score+=+c.value});
+ document.getElementById('shipOut').textContent='code-reviewer：'+(score>=60?'通過':'有保留')+'\nsecurity-auditor：'+(score>=80?'通過':'需補強')+'\ntest-engineer：'+(score>=60?'通過':'需補測試')+'\n合成判定：'+(score>=80?'✅ GO（'+score+'/100）':'⛔ NO-GO（'+score+'/100，未達 80 門檻）');}
+document.getElementById('cmds').innerHTML='<table><tr><th>指令</th><th>做什麼</th><th>關鍵原則</th></tr>'+CMDS.map(c=>`<tr><td><code>${c[0]}</code></td><td>${c[1]}</td><td>${c[2]}</td></tr>`).join('')+'</table>';
+document.getElementById('personas').innerHTML=PERSONAS.map(p=>`<div class="skill"><b>${p[0]}</b><p>${p[1]}<br>${p[2]}</p></div>`).join('');
+document.getElementById('cov').innerHTML=COV.map((c,i)=>`<tr><td>${i+1}</td><td>${c[0]}<br><span class="small">${c[2]}</span></td><td class="${c[1]==='已做'?'ok':c[1]==='mock'?'mock':c[1]==='子集'?'sub2':'blocked'}">${c[1]}</td></tr>`).join('');
+render();assemble();
+</script></body></html>
